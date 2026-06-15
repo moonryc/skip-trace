@@ -32,19 +32,50 @@ skiptrace search username USER --confirm-consent
 skiptrace search phone +15551234567 --confirm-consent
 skiptrace search email person@example.com --confirm-consent
 skiptrace search domain example.com --confirm-consent
+skiptrace presets list
+skiptrace presets run work-check --confirm-consent
 skiptrace tools list
 skiptrace images pull
 ```
 
-Running bare `skiptrace` starts an interactive one-at-a-time query collector.
-Choose a query type, enter a value, and repeat until selecting `done`. The CLI
-shows the complete batch and asks for one consent confirmation before running
-all compatible query-adapter jobs concurrently.
+Running bare `skiptrace` starts an interactive query collector. Choose a query
+type and enter a value, or choose `preset` and select a named preset from
+`presets.json`. You can combine preset and manually entered queries before
+selecting `done`. The CLI shows the complete deduplicated batch and asks for one
+consent confirmation before running all compatible query-adapter jobs
+concurrently.
 
 Interactive options are `--concurrency`, `--timeout`, `--output-dir`, and
 repeated `--tool`. The explicit `search` commands support the same options and
 remain useful for automation. Every run requires explicit confirmation that the
 operator has authorization and consent.
+
+### Presets
+
+Create a git-ignored `presets.json` file in the directory where you run
+`skiptrace`. The file must be a JSON array, so it can contain multiple named
+presets:
+
+```json
+[
+  {
+    "name": "work-check",
+    "queryParams": {
+      "usernames": ["example.user"],
+      "phoneNumbers": ["+15551234567"],
+      "emails": ["person@example.com"],
+      "domains": ["example.com"]
+    }
+  }
+]
+```
+
+Only `name` and `queryParams` are required. `queryParams` groups the supported
+identifier types into the `usernames`, `phoneNumbers`, `emails`, and `domains`
+arrays, and at least one value is required across them. Presets cannot store
+execution settings, consent, or credentials. Preset runs use the normal
+configured defaults and all compatible tools. Every `presets run` invocation
+still requires `--confirm-consent`.
 
 Each run writes one polished Markdown report named
 `YYYY-MM-DDTHH-MM-SS.ffffffZ.md` containing all queries and results. Raw adapter

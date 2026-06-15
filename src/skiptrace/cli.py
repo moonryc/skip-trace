@@ -12,6 +12,7 @@ from .config import load_config
 from .docker_runner import pull_images
 from .models import ExecutionKind, IdentifierType, SearchQuery
 from .orchestrator import run_batch
+from .presets import get_preset, load_presets
 from .reporting import write_report
 from .validation import normalize
 
@@ -23,9 +24,11 @@ app = typer.Typer(
 search_app = typer.Typer(help="Run a consent-confirmed search.")
 tools_app = typer.Typer(help="Inspect available adapters.")
 images_app = typer.Typer(help="Manage curated Docker images.")
+presets_app = typer.Typer(help="Inspect and run searches from presets.json.")
 app.add_typer(search_app, name="search")
 app.add_typer(tools_app, name="tools")
 app.add_typer(images_app, name="images")
+app.add_typer(presets_app, name="presets")
 console = Console()
 
 
@@ -49,11 +52,27 @@ def _interactive(concurrency, timeout, output_dir, tool):
         raise typer.BadParameter("unknown tool(s): " + ", ".join(unknown))
     queries = []
     seen = set()
-    choices = [item.value for item in IdentifierType] + ["done"]
+    choices = [item.value for item in IdentifierType] + ["preset", "done"]
     while True:
-        selected = typer.prompt("Select query type", type=click.Choice(choices, case_sensitive=False)).lower()
+        selected = typer.prompt("Select input", type=click.Choice(choices, case_sensitive=False)).lower()
         if selected == "done":
             break
+        if selected == "preset":
+            try:
+                presets = load_presets()
+            except ValueError as exc:
+                raise typer.BadParameter(str(exc)) from exc
+            if not presets:
+                console.print("[yellow]No presets configured.[/yellow]")
+                continue
+            preset_names = [preset.name for preset in presets]
+            preset_name = typer.prompt(
+                "Select preset", type=click.Choice(preset_names, case_sensitive=True)
+            )
+            preset = next(item for item in presets if item.name == preset_name)
+            added = _add_queries(queries, seen, preset.queries)
+            console.print("Added [bold]{}[/bold] queries from preset [bold]{}[/bold].".format(added, preset.name))
+            continue
         identifier_type = IdentifierType(selected)
         value = typer.prompt("Enter {} value".format(selected))
         try:
@@ -65,8 +84,7 @@ def _interactive(concurrency, timeout, output_dir, tool):
         if key in seen:
             console.print("[yellow]Already included; duplicate skipped.[/yellow]")
             continue
-        seen.add(key)
-        queries.append(SearchQuery(identifier_type, normalized))
+        _add_queries(queries, seen, [SearchQuery(identifier_type, normalized)])
         console.print("Added [bold]{}: {}[/bold]".format(selected, normalized))
 
     if not queries:
@@ -87,6 +105,18 @@ def _interactive(concurrency, timeout, output_dir, tool):
         _execute(query_adapters, config)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
+
+
+def _add_queries(queries, seen, new_queries):
+    added = 0
+    for query in new_queries:
+        key = (query.identifier_type, query.value)
+        if key in seen:
+            continue
+        seen.add(key)
+        queries.append(query)
+        added += 1
+    return added
 
 
 def _execute(query_adapters, config):
@@ -140,6 +170,39 @@ def search_options(identifier_type):
 
 for _type in IdentifierType:
     search_app.command(name=_type.value)(search_options(_type))
+
+
+@presets_app.command("list")
+def presets_list():
+    """List configured presets without displaying their query values."""
+    try:
+        presets = load_presets()
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    table = Table("Preset", "Queries")
+    for preset in presets:
+        table.add_row(preset.name, str(len(preset.queries)))
+    console.print(table)
+
+
+@presets_app.command("run")
+def presets_run(
+    name: str,
+    confirm_consent: bool = typer.Option(False, "--confirm-consent", help="Confirm authorization and consent."),
+):
+    """Run a named preset after fresh consent confirmation."""
+    if not confirm_consent:
+        raise typer.BadParameter("--confirm-consent is required for every search")
+    try:
+        preset = get_preset(name)
+        config = load_config()
+        query_adapters = [
+            (query, select_batch_adapters(query.identifier_type))
+            for query in preset.queries
+        ]
+        _execute(query_adapters, config)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
 
 @tools_app.command("list")

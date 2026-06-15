@@ -98,7 +98,7 @@ def test_interactive_rejects_unknown_tool_before_prompt():
     result = runner.invoke(app, ["--tool", "unknown"])
     assert result.exit_code != 0
     assert "unknown tool(s): unknown" in result.stdout
-    assert "Select query type" not in result.stdout
+    assert "Select input" not in result.stdout
 
 
 def test_markdown_report_escapes_tables_and_raw_output_fences():
