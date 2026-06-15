@@ -34,7 +34,7 @@ def main(
     ctx: typer.Context,
     concurrency: Optional[int] = typer.Option(None, min=1, help="Maximum simultaneous adapter jobs."),
     timeout: Optional[int] = typer.Option(None, min=1, help="Per-adapter timeout in seconds."),
-    output_dir: Optional[Path] = typer.Option(None, help="Directory for the run log."),
+    output_dir: Optional[Path] = typer.Option(None, help="Directory for the Markdown report."),
     tool: Optional[List[str]] = typer.Option(None, "--tool", help="Repeat to filter adapters for the batch."),
 ):
     """Run the interactive questionnaire when no subcommand is supplied."""

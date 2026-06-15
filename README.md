@@ -46,9 +46,11 @@ repeated `--tool`. The explicit `search` commands support the same options and
 remain useful for automation. Every run requires explicit confirmation that the
 operator has authorization and consent.
 
-Each run writes one `YYYY-MM-DDTHH-MM-SS.ffffffZ.log` report containing all
-queries and results. Reports contain sensitive metadata, are created atomically
-with owner-only `0600` permissions, and should be handled accordingly.
+Each run writes one polished Markdown report named
+`YYYY-MM-DDTHH-MM-SS.ffffffZ.md` containing all queries and results. Raw adapter
+output is preserved in collapsible sections. Reports contain sensitive metadata,
+are created atomically with owner-only `0600` permissions, and should be handled
+accordingly.
 
 Only hard-coded reviewed images can run. Containers drop all capabilities, use
 `no-new-privileges`, have resource limits, receive no host mounts, and are

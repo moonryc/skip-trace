@@ -9,7 +9,7 @@ from .models import AdapterResult, BatchReport, BreachFinding, PublicFinding, Se
 
 def report_path(output_dir: Path, started_at: datetime) -> Path:
     utc = started_at.astimezone(timezone.utc)
-    return output_dir / (utc.strftime("%Y-%m-%dT%H-%M-%S.") + "{:06d}Z.log".format(utc.microsecond))
+    return output_dir / (utc.strftime("%Y-%m-%dT%H-%M-%S.") + "{:06d}Z.md".format(utc.microsecond))
 
 
 def write_report(report: BatchReport, output_dir: Path) -> Path:
@@ -56,72 +56,147 @@ def render_report(report: BatchReport) -> str:
     successful = [r for r in all_results if r.status == Status.SUCCESS]
     skipped = [r for r in all_results if r.status == Status.SKIPPED_MISSING_ENV]
     lines = [
-        "LOCAL SKIPTRACE RUN REPORT",
-        "Run started at: {}".format(report.started_at.astimezone(timezone.utc).isoformat()),
-        "Consent confirmation: yes",
+        "# Local Skiptrace Run Report",
         "",
-        "RUN SUMMARY",
-        "- Queries: {}".format(len(report.searches)),
-        "- Adapter jobs considered: {}".format(len(all_results)),
-        "- Adapter jobs run: {}".format(len(run)),
-        "- Successful adapter jobs: {}".format(len(successful)),
-        "- Missing-environment skips: {}".format(len(skipped)),
-        "- Unique public finding count: {}".format(len(public)),
-        "- Unique breach exposure record count: {}".format(len(breach)),
+        "- **Run started at:** {}".format(report.started_at.astimezone(timezone.utc).isoformat()),
+        "- **Consent confirmed:** yes",
+        "",
+        "## Run Summary",
+        "",
+        _summary_table([
+            ("Queries", len(report.searches)),
+            ("Adapter jobs considered", len(all_results)),
+            ("Adapter jobs run", len(run)),
+            ("Successful adapter jobs", len(successful)),
+            ("Missing-environment skips", len(skipped)),
+            ("Unique public findings", len(public)),
+            ("Unique breach exposure records", len(breach)),
+        ]),
     ]
-    for search in report.searches:
-        lines.extend(["", "=" * 72, render_search(search).rstrip()])
+    for index, search in enumerate(report.searches, start=1):
+        lines.extend(["", render_search(search, index).rstrip()])
     return "\n".join(lines) + "\n"
 
 
-def render_search(report: SearchReport) -> str:
+def render_search(report: SearchReport, index: int = 1) -> str:
     public = _dedupe_public(report.results)
     breach = _dedupe_breach(report.results)
     run = [r for r in report.results if r.status != Status.SKIPPED_MISSING_ENV]
     successful = [r for r in report.results if r.status == Status.SUCCESS]
     skipped = [r for r in report.results if r.status == Status.SKIPPED_MISSING_ENV]
     lines = [
-        "LOCAL SKIPTRACE REPORT",
-        "Search type: {}".format(report.identifier_type.value),
-        "Search value: {}".format(report.value),
-        "Searched at: {}".format(report.metadata.get("searched_at", "")),
-        "Consent confirmation: yes",
+        "## Search {}: {} `{}`".format(index, report.identifier_type.value.title(), _inline_code(report.value)),
         "",
-        "COLLECTIVE SUMMARY",
-        "- Adapters considered: {}".format(report.adapters_considered),
-        "- Adapters run: {}".format(len(run)),
-        "- Successful adapters: {}".format(len(successful)),
-        "- Missing-environment skips: {}".format(len(skipped)),
-        "- Public finding count: {}".format(len(public)),
-        "- Breach exposure record count: {}".format(len(breach)),
+        "- **Searched at:** {}".format(report.metadata.get("searched_at", "")),
+        "- **Consent confirmed:** yes",
         "",
-        "PUBLIC SOURCE FINDINGS",
+        "### Summary",
+        "",
+        _summary_table([
+            ("Adapters considered", report.adapters_considered),
+            ("Adapters run", len(run)),
+            ("Successful adapters", len(successful)),
+            ("Missing-environment skips", len(skipped)),
+            ("Public findings", len(public)),
+            ("Breach exposure records", len(breach)),
+        ]),
+        "",
+        "### Public Source Findings",
+        "",
     ]
-    lines.extend(_public_lines(public) or ["- None"])
-    lines.extend(["", "BREACH EXPOSURE"])
-    lines.extend(_breach_lines(breach) or ["- None"])
-    lines.extend(["", "TOOL STATUSES"])
+    lines.append(_public_table(public) if public else "_None._")
+    lines.extend(["", "### Breach Exposure", ""])
+    lines.append(_breach_table(breach) if breach else "_None._")
+    lines.extend(["", "### Adapter Statuses", "", _status_table(report.results)])
+    lines.extend(["", "### Raw Adapter Output", ""])
     for result in report.results:
-        lines.append("- {}: status={} exit_code={} duration={:.3f}s missing_env={} errors={} warnings={}".format(
-            result.adapter, result.status.value, result.exit_code, result.duration,
-            ",".join(result.missing_env) or "none", " | ".join(result.errors) or "none",
-            " | ".join(result.warnings) or "none",
-        ))
-    lines.extend(["", "RAW TOOL OUTPUT"])
-    for result in report.results:
-        lines.extend(["--- {} ---".format(result.adapter), result.raw_output or "(none)"])
+        lines.extend(_raw_output_block(result.adapter, result.raw_output))
     return "\n".join(lines) + "\n"
 
 
-def _public_lines(findings):
-    return ["- source={} value={} url={} details={}".format(f.source, f.value, f.url or "none", f.details or "none") for f in findings]
+def _summary_table(rows):
+    return _table(("Metric", "Count"), rows)
 
 
-def _breach_lines(findings):
-    return [
-        "- provider={} type={} title={} domain={} breach_date={} added_date={} affected_accounts={} data_classes={} flags={} description={} notes={}".format(
-            f.provider, f.record_type, f.title or "none", f.domain or "none", f.breach_date or "none",
-            f.added_date or "none", f.affected_accounts if f.affected_accounts is not None else "none",
-            ",".join(f.data_classes) or "none", ",".join(f.flags) or "none", f.description or "none", f.notes or "none",
-        ) for f in findings
+def _public_table(findings):
+    return _table(
+        ("Source", "Value", "URL", "Details"),
+        [(f.source, f.value, f.url or "None", f.details or "None") for f in findings],
+    )
+
+
+def _breach_table(findings):
+    return _table(
+        ("Provider", "Type", "Title", "Domain", "Breach Date", "Added Date", "Affected Accounts",
+         "Data Classes", "Flags", "Description", "Notes"),
+        [
+            (
+                f.provider, f.record_type, f.title or "None", f.domain or "None", f.breach_date or "None",
+                f.added_date or "None", f.affected_accounts if f.affected_accounts is not None else "None",
+                ", ".join(f.data_classes) or "None", ", ".join(f.flags) or "None", f.description or "None",
+                f.notes or "None",
+            )
+            for f in findings
+        ],
+    )
+
+
+def _status_table(results):
+    return _table(
+        ("Adapter", "Status", "Exit Code", "Duration", "Missing Environment", "Errors", "Warnings"),
+        [
+            (
+                result.adapter, result.status.value, result.exit_code if result.exit_code is not None else "None",
+                "{:.3f}s".format(result.duration), ", ".join(result.missing_env) or "None",
+                " | ".join(result.errors) or "None", " | ".join(result.warnings) or "None",
+            )
+            for result in results
+        ],
+    )
+
+
+def _table(headers, rows):
+    lines = [
+        "| {} |".format(" | ".join(_table_cell(header) for header in headers)),
+        "| {} |".format(" | ".join("---" for _ in headers)),
     ]
+    lines.extend("| {} |".format(" | ".join(_table_cell(value) for value in row)) for row in rows)
+    return "\n".join(lines)
+
+
+def _table_cell(value):
+    text = str(value)
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return text.replace("\\", "\\\\").replace("|", "\\|").replace("\r\n", "<br>").replace("\n", "<br>").replace("\r", "<br>")
+
+
+def _inline_code(value):
+    return str(value).replace("`", "&#96;")
+
+
+def _raw_output_block(adapter, output):
+    content = output or "(none)"
+    longest = 0
+    current = 0
+    for character in content:
+        if character == "`":
+            current += 1
+            longest = max(longest, current)
+        else:
+            current = 0
+    fence = "`" * max(3, longest + 1)
+    return [
+        "<details>",
+        "<summary>{}</summary>".format(_html_text(adapter)),
+        "",
+        fence + "text",
+        content,
+        fence,
+        "",
+        "</details>",
+        "",
+    ]
+
+
+def _html_text(value):
+    return str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
