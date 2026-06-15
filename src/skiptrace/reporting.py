@@ -4,7 +4,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, List
 
-from .models import AdapterResult, BatchReport, BreachFinding, PublicFinding, SearchReport, Status
+from .models import (
+    AdapterResult, BatchReport, BreachFinding, NetworkFinding, PersonFinding, PublicFinding, SearchReport, Status,
+)
 
 
 def report_path(output_dir: Path, started_at: datetime) -> Path:
@@ -48,10 +50,33 @@ def _dedupe_breach(results: Iterable[AdapterResult]) -> List[BreachFinding]:
     return list(unique.values())
 
 
+def _dedupe_person(results: Iterable[AdapterResult]) -> List[PersonFinding]:
+    unique = {}
+    for result in results:
+        for finding in result.person_findings:
+            key = (
+                finding.source, finding.name.lower(), finding.location.lower(), tuple(finding.phones),
+                tuple(finding.emails), tuple(finding.usernames), tuple(finding.profiles),
+            )
+            unique[key] = finding
+    return list(unique.values())
+
+
+def _dedupe_network(results: Iterable[AdapterResult]) -> List[NetworkFinding]:
+    unique = {}
+    for result in results:
+        for finding in result.network_findings:
+            key = (finding.source, finding.ip.lower(), finding.hostname.lower(), finding.record_type)
+            unique[key] = finding
+    return list(unique.values())
+
+
 def render_report(report: BatchReport) -> str:
     all_results = [result for search in report.searches for result in search.results]
     public = _dedupe_public(all_results)
     breach = _dedupe_breach(all_results)
+    person = _dedupe_person(all_results)
+    network = _dedupe_network(all_results)
     run = [r for r in all_results if r.status != Status.SKIPPED_MISSING_ENV]
     successful = [r for r in all_results if r.status == Status.SUCCESS]
     skipped = [r for r in all_results if r.status == Status.SKIPPED_MISSING_ENV]
@@ -70,6 +95,8 @@ def render_report(report: BatchReport) -> str:
             ("Successful adapter jobs", len(successful)),
             ("Missing-environment skips", len(skipped)),
             ("Unique public findings", len(public)),
+            ("Unique person findings", len(person)),
+            ("Unique network findings", len(network)),
             ("Unique breach exposure records", len(breach)),
         ]),
     ]
@@ -81,6 +108,8 @@ def render_report(report: BatchReport) -> str:
 def render_search(report: SearchReport, index: int = 1) -> str:
     public = _dedupe_public(report.results)
     breach = _dedupe_breach(report.results)
+    person = _dedupe_person(report.results)
+    network = _dedupe_network(report.results)
     run = [r for r in report.results if r.status != Status.SKIPPED_MISSING_ENV]
     successful = [r for r in report.results if r.status == Status.SUCCESS]
     skipped = [r for r in report.results if r.status == Status.SKIPPED_MISSING_ENV]
@@ -98,6 +127,8 @@ def render_search(report: SearchReport, index: int = 1) -> str:
             ("Successful adapters", len(successful)),
             ("Missing-environment skips", len(skipped)),
             ("Public findings", len(public)),
+            ("Person findings", len(person)),
+            ("Network findings", len(network)),
             ("Breach exposure records", len(breach)),
         ]),
         "",
@@ -105,6 +136,10 @@ def render_search(report: SearchReport, index: int = 1) -> str:
         "",
     ]
     lines.append(_public_table(public) if public else "_None._")
+    lines.extend(["", "### Person Findings", ""])
+    lines.append(_person_table(person) if person else "_None._")
+    lines.extend(["", "### Network Findings", ""])
+    lines.append(_network_table(network) if network else "_None._")
     lines.extend(["", "### Breach Exposure", ""])
     lines.append(_breach_table(breach) if breach else "_None._")
     lines.extend(["", "### Adapter Statuses", "", _status_table(report.results)])
@@ -135,6 +170,33 @@ def _breach_table(findings):
                 f.added_date or "None", f.affected_accounts if f.affected_accounts is not None else "None",
                 ", ".join(f.data_classes) or "None", ", ".join(f.flags) or "None", f.description or "None",
                 f.notes or "None",
+            )
+            for f in findings
+        ],
+    )
+
+
+def _person_table(findings):
+    return _table(
+        ("Source", "Name", "Location", "Phones", "Emails", "Usernames", "Profiles", "Details"),
+        [
+            (
+                f.source, f.name or "None", f.location or "None", ", ".join(f.phones) or "None",
+                ", ".join(f.emails) or "None", ", ".join(f.usernames) or "None",
+                ", ".join(f.profiles) or "None", f.details or "None",
+            )
+            for f in findings
+        ],
+    )
+
+
+def _network_table(findings):
+    return _table(
+        ("Source", "IP", "Hostname", "Network", "Location", "Organization", "Record Type"),
+        [
+            (
+                f.source, f.ip or "None", f.hostname or "None", f.network or "None", f.location or "None",
+                f.organization or "None", f.record_type or "None",
             )
             for f in findings
         ],

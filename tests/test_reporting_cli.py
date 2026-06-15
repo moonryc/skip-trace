@@ -7,7 +7,10 @@ import pytest
 from typer.testing import CliRunner
 
 from skiptrace.cli import app
-from skiptrace.models import AdapterResult, BatchReport, BreachFinding, IdentifierType, PublicFinding, SearchReport, Status
+from skiptrace.models import (
+    AdapterResult, BatchReport, BreachFinding, IdentifierType, NetworkFinding, PersonFinding, PublicFinding,
+    SearchReport, Status,
+)
 from skiptrace.reporting import render_report, write_report
 
 runner = CliRunner()
@@ -106,6 +109,8 @@ def test_markdown_report_escapes_tables_and_raw_output_fences():
         "one<script>", Status.SUCCESS,
         public_findings=[PublicFinding("one|two", "line one\nline two", details=r"a\b")],
         breach_findings=[BreachFinding("provider", "breach", description="left|right\nnext")],
+        person_findings=[PersonFinding("provider", name="Person|Name", emails=("a@example.com",))],
+        network_findings=[NetworkFinding("provider", ip="8.8.8.8", hostname="dns.google")],
         raw_output="before\n```\nafter",
     )
     search = SearchReport(IdentifierType.USERNAME, "user`name", True, 1, [result], {"searched_at": "now"})
@@ -115,6 +120,8 @@ def test_markdown_report_escapes_tables_and_raw_output_fences():
     assert "line one<br>line two" in text
     assert r"a\\b" in text
     assert "left\\|right<br>next" in text
+    assert "Person\\|Name" in text
+    assert "dns.google" in text
     assert "one&lt;script&gt;" in text
     assert "`user&#96;name`" in text
     assert "<summary>one&lt;script&gt;</summary>" in text

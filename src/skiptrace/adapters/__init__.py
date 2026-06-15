@@ -1,5 +1,8 @@
 from ..models import Adapter, Category, ExecutionKind, IdentifierType
+from .dns import run_google_dns
 from .docker_tools import MAIGRET, PHONEINFOGA, SHERLOCK, SUBFINDER
+from .hibp import run_hibp
+from .pdl import run_pdl_ip, run_pdl_person
 
 HIBP = Adapter(
     name="hibp",
@@ -7,9 +10,42 @@ HIBP = Adapter(
     category=Category.BREACH,
     supported_types={IdentifierType.EMAIL, IdentifierType.DOMAIN},
     required_env=("HIBP_API_KEY",),
+    http_runner=run_hibp,
 )
 
-ADAPTERS = {adapter.name: adapter for adapter in (SHERLOCK, MAIGRET, PHONEINFOGA, SUBFINDER, HIBP)}
+PDL_PERSON = Adapter(
+    name="pdl-person",
+    execution_kind=ExecutionKind.HTTP,
+    category=Category.PUBLIC,
+    supported_types={
+        IdentifierType.USERNAME, IdentifierType.PHONE, IdentifierType.EMAIL,
+        IdentifierType.NAME, IdentifierType.ADDRESS,
+    },
+    required_env=("PDL_API_KEY",),
+    http_runner=run_pdl_person,
+)
+
+PDL_IP = Adapter(
+    name="pdl-ip",
+    execution_kind=ExecutionKind.HTTP,
+    category=Category.PUBLIC,
+    supported_types={IdentifierType.IP},
+    required_env=("PDL_API_KEY",),
+    http_runner=run_pdl_ip,
+)
+
+GOOGLE_DNS = Adapter(
+    name="google-dns",
+    execution_kind=ExecutionKind.HTTP,
+    category=Category.PUBLIC,
+    supported_types={IdentifierType.DOMAIN, IdentifierType.IP},
+    http_runner=run_google_dns,
+)
+
+ADAPTERS = {
+    adapter.name: adapter
+    for adapter in (SHERLOCK, MAIGRET, PHONEINFOGA, SUBFINDER, HIBP, PDL_PERSON, PDL_IP, GOOGLE_DNS)
+}
 
 
 def select_adapters(identifier_type: IdentifierType, requested=None):

@@ -4,7 +4,6 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from rich.progress import Progress
 
-from .adapters.hibp import run_hibp
 from .docker_runner import run_docker_adapter
 from .models import Adapter, AdapterResult, BatchReport, ExecutionKind, IdentifierType, SearchQuery, SearchReport, Status
 from .redaction import redact
@@ -93,7 +92,9 @@ def run_batch(
 def _run_one(adapter, identifier_type, value, env, timeout, docker_client, http_session):
     if adapter.execution_kind == ExecutionKind.DOCKER:
         return run_docker_adapter(adapter, value, timeout, docker_client)
-    return run_hibp(value, identifier_type.value, env, timeout, http_session)
+    if adapter.http_runner is None:
+        raise ValueError("HTTP adapter {} has no runner".format(adapter.name))
+    return adapter.http_runner(value, identifier_type.value, env, timeout, http_session)
 
 
 def _redact_result(result: AdapterResult, secrets: Iterable[str]) -> None:

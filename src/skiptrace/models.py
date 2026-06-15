@@ -9,6 +9,9 @@ class IdentifierType(str, Enum):
     PHONE = "phone"
     EMAIL = "email"
     DOMAIN = "domain"
+    NAME = "name"
+    ADDRESS = "address"
+    IP = "ip"
 
 
 class ExecutionKind(str, Enum):
@@ -52,8 +55,32 @@ class BreachFinding:
     notes: str = ""
 
 
+@dataclass(frozen=True)
+class PersonFinding:
+    source: str
+    name: str = ""
+    location: str = ""
+    phones: Sequence[str] = ()
+    emails: Sequence[str] = ()
+    usernames: Sequence[str] = ()
+    profiles: Sequence[str] = ()
+    details: str = ""
+
+
+@dataclass(frozen=True)
+class NetworkFinding:
+    source: str
+    ip: str = ""
+    hostname: str = ""
+    network: str = ""
+    location: str = ""
+    organization: str = ""
+    record_type: str = ""
+
+
 CommandBuilder = Callable[[str, int], List[str]]
 Parser = Callable[[str], List[PublicFinding]]
+HttpRunner = Callable[[str, str, Dict[str, str], int, Any], "AdapterResult"]
 
 
 @dataclass(frozen=True)
@@ -66,6 +93,7 @@ class Adapter:
     image: Optional[str] = None
     command_builder: Optional[CommandBuilder] = None
     parser: Optional[Parser] = None
+    http_runner: Optional[HttpRunner] = None
     read_only: bool = True
     tmpfs: Dict[str, str] = field(default_factory=dict)
 
@@ -81,6 +109,8 @@ class AdapterResult:
     warnings: List[str] = field(default_factory=list)
     public_findings: List[PublicFinding] = field(default_factory=list)
     breach_findings: List[BreachFinding] = field(default_factory=list)
+    person_findings: List[PersonFinding] = field(default_factory=list)
+    network_findings: List[NetworkFinding] = field(default_factory=list)
     raw_output: str = ""
 
 

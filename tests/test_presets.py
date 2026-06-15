@@ -1,10 +1,12 @@
 import json
+from dataclasses import replace
 
 import pytest
 from typer.testing import CliRunner
 
+from skiptrace.adapters import ADAPTERS
 from skiptrace.cli import app
-from skiptrace.models import IdentifierType
+from skiptrace.models import AdapterResult, IdentifierType, Status
 from skiptrace.presets import load_presets
 
 runner = CliRunner()
@@ -22,6 +24,9 @@ def sample_preset(**overrides):
             "phoneNumbers": [],
             "emails": [" Test@Example.COM "],
             "domains": ["Example.COM."],
+            "names": [" Example   Person "],
+            "addresses": [" 123 Example St,  Chicago, IL "],
+            "ipAddresses": ["8.8.8.8"],
         },
     }
     preset.update(overrides)
@@ -38,6 +43,9 @@ def test_load_presets_normalizes_all_search_parameters(tmp_path):
     assert [(query.identifier_type, query.value) for query in preset.queries] == [
         (IdentifierType.EMAIL, "test@example.com"),
         (IdentifierType.DOMAIN, "example.com"),
+        (IdentifierType.NAME, "Example Person"),
+        (IdentifierType.ADDRESS, "123 Example St, Chicago, IL"),
+        (IdentifierType.IP, "8.8.8.8"),
     ]
 
 
@@ -66,6 +74,15 @@ def test_preset_run_requires_fresh_consent(tmp_path, monkeypatch):
 def test_preset_run_writes_one_batch_report(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HIBP_API_KEY", "")
+    monkeypatch.setitem(
+        ADAPTERS, "google-dns",
+        replace(
+            ADAPTERS["google-dns"],
+            http_runner=lambda value, identifier_type, env, timeout, session: AdapterResult(
+                "google-dns", Status.SUCCESS, raw_output="mocked DNS metadata"
+            ),
+        ),
+    )
     monkeypatch.setenv("SKIPTRACE_OUTPUT_DIR", str(tmp_path / "preset-results"))
     write_presets(tmp_path / "presets.json", [sample_preset()])
 
@@ -74,7 +91,7 @@ def test_preset_run_writes_one_batch_report(tmp_path, monkeypatch):
     assert result.exit_code == 0
     reports = list((tmp_path / "preset-results").glob("*.md"))
     assert len(reports) == 1
-    assert "| Queries | 2 |" in reports[0].read_text()
+    assert "| Queries | 5 |" in reports[0].read_text()
 
 
 def test_interactive_can_select_preset_and_add_manual_queries(tmp_path, monkeypatch):
@@ -89,10 +106,10 @@ def test_interactive_can_select_preset_and_add_manual_queries(tmp_path, monkeypa
     )
 
     assert result.exit_code == 0
-    assert "Added 2 queries from preset exposure" in result.stdout
+    assert "Added 5 queries from preset exposure" in result.stdout
     assert "duplicate skipped" in result.stdout
     report = next((tmp_path / "results").glob("*.md"))
-    assert "| Queries | 2 |" in report.read_text()
+    assert "| Queries | 5 |" in report.read_text()
 
 
 def test_interactive_preset_selection_reports_missing_file(tmp_path, monkeypatch):

@@ -73,6 +73,25 @@ def test_missing_environment_skip_and_failure_isolation():
     assert report.results[0].missing_env == ["HIBP_API_KEY"]
 
 
+def test_missing_environment_skips_only_unconfigured_adapter():
+    class Response:
+        status_code = 200
+
+        def json(self):
+            return {"Answer": [{"data": "93.184.216.34"}]}
+
+    class Session:
+        def get(self, *args, **kwargs):
+            return Response()
+
+    report = run_search(
+        IdentifierType.DOMAIN, "example.com", [ADAPTERS["hibp"], ADAPTERS["google-dns"]],
+        {}, 2, 10, http_session=Session(), show_progress=False,
+    )
+    statuses = {result.adapter: result.status for result in report.results}
+    assert statuses == {"google-dns": Status.SUCCESS, "hibp": Status.SKIPPED_MISSING_ENV}
+
+
 def test_secret_redaction():
     assert redact("failed with super-secret", ["super-secret"]) == "failed with [REDACTED]"
 

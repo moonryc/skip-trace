@@ -1,14 +1,14 @@
 [
   {
-    "name": "username-check",
+    "name": "preset-name",
     "queryParams": {
-      "usernames": [
-        "example.user",
-        "another.user"
-      ],
-      "phoneNumbers": [],
-      "emails": [],
-      "domains": []
+      "usernames": ["SmithJ", "JBSmith"],
+      "phoneNumbers": ["+12814036217"],
+      "emails": ["person@example.com", "another@example.com"],
+      "domains": [],
+      "names": ["Joe Bob Smith"],
+      "addresses": ["123 apple street"],
+      "ipAddresses": []
     }
   },
   {
@@ -22,7 +22,10 @@
       ],
       "domains": [
         "example.com"
-      ]
+      ],
+      "names": [],
+      "addresses": [],
+      "ipAddresses": []
     }
   },
   {
@@ -33,7 +36,28 @@
         "+15551234567"
       ],
       "emails": [],
-      "domains": []
+      "domains": [],
+      "names": [],
+      "addresses": [],
+      "ipAddresses": []
+    }
+  },
+  {
+    "name": "person-and-network-check",
+    "queryParams": {
+      "usernames": [],
+      "phoneNumbers": [],
+      "emails": [],
+      "domains": [],
+      "names": [
+        "Example Person"
+      ],
+      "addresses": [
+        "123 Example St, Chicago, IL"
+      ],
+      "ipAddresses": [
+        "8.8.8.8"
+      ]
     }
   }
 ]

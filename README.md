@@ -32,6 +32,9 @@ skiptrace search username USER --confirm-consent
 skiptrace search phone +15551234567 --confirm-consent
 skiptrace search email person@example.com --confirm-consent
 skiptrace search domain example.com --confirm-consent
+skiptrace search name "Example Person" --confirm-consent
+skiptrace search address "123 Example St, Chicago, IL" --confirm-consent
+skiptrace search ip 8.8.8.8 --confirm-consent
 skiptrace presets list
 skiptrace presets run work-check --confirm-consent
 skiptrace tools list
@@ -71,11 +74,17 @@ presets:
 ```
 
 Only `name` and `queryParams` are required. `queryParams` groups the supported
-identifier types into the `usernames`, `phoneNumbers`, `emails`, and `domains`
-arrays, and at least one value is required across them. Presets cannot store
+identifier types into the `usernames`, `phoneNumbers`, `emails`, `domains`,
+`names`, `addresses`, and `ipAddresses` arrays, and at least one value is
+required across them. Presets cannot store
 execution settings, consent, or credentials. Preset runs use the normal
 configured defaults and all compatible tools. Every `presets run` invocation
 still requires `--confirm-consent`.
+
+Set `PDL_API_KEY` to enable People Data Labs person and public-IP enrichment.
+Each adapter declares its own required environment variables. An adapter with a
+missing variable is recorded as `skipped_missing_env`; all other configured or
+credential-free adapters continue running and the report is still written.
 
 Each run writes one polished Markdown report named
 `YYYY-MM-DDTHH-MM-SS.ffffffZ.md` containing all queries and results. Raw adapter

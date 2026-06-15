@@ -13,6 +13,9 @@ QUERY_PARAM_TYPES = {
     "phoneNumbers": IdentifierType.PHONE,
     "emails": IdentifierType.EMAIL,
     "domains": IdentifierType.DOMAIN,
+    "names": IdentifierType.NAME,
+    "addresses": IdentifierType.ADDRESS,
+    "ipAddresses": IdentifierType.IP,
 }
 
 
