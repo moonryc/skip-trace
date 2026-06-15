@@ -1,0 +1,39 @@
+[
+  {
+    "name": "username-check",
+    "queryParams": {
+      "usernames": [
+        "example.user",
+        "another.user"
+      ],
+      "phoneNumbers": [],
+      "emails": [],
+      "domains": []
+    }
+  },
+  {
+    "name": "contact-exposure",
+    "queryParams": {
+      "usernames": [],
+      "phoneNumbers": [],
+      "emails": [
+        "person@example.com",
+        "another@example.com"
+      ],
+      "domains": [
+        "example.com"
+      ]
+    }
+  },
+  {
+    "name": "phone-check",
+    "queryParams": {
+      "usernames": [],
+      "phoneNumbers": [
+        "+15551234567"
+      ],
+      "emails": [],
+      "domains": []
+    }
+  }
+]
